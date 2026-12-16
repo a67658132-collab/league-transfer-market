@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리그 이적시장</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--text:#1b1f24;--muted:#6b7280;--line:#e5e7eb;--accent:#0f766e;--warn:#b45309;--warn-soft:#fef3c7;--ok:#166534;--ok-soft:#dcfce7;--danger:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--surface:#171b21;--text:#e6e8eb;--muted:#9aa3ad;--line:#2a3038;--accent:#2dd4bf;--warn:#fbbf24;--warn-soft:#452c08;--ok:#4ade80;--ok-soft:#14321f;--danger:#f87171}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{background:var(--surface);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:1.2rem;font-weight:700;color:var(--accent)}.brand small{display:block;font-size:.75rem;color:var(--muted);font-weight:400}
+.tag{font-size:.8rem;padding:6px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn);font-weight:600}.tag.closed{background:var(--line);color:var(--muted)}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}button.danger{color:var(--danger)}
+input,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
+h2{font-size:1.05rem;margin:0 0 10px}section{margin-top:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+.stat-label{font-size:.8rem;color:var(--muted)}.stat-value{font-size:1.4rem;font-weight:700;margin-top:4px}
+.form,.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}.filters input{flex:1 1 200px}
+.table-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.78rem;color:var(--muted);background:var(--bg)}tr:last-child td{border-bottom:none}.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px}.b-avail{background:var(--ok-soft);color:var(--ok)}.b-loan{background:var(--warn-soft);color:var(--warn)}.b-lock{background:var(--line);color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:800px){.grid2{grid-template-columns:1.4fr 1fr}}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);gap:8px}.row:last-child{border-bottom:none}
+.bar{height:6px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:6px;width:160px;max-width:100%}.bar>span{display:block;height:100%;background:var(--accent)}
+.meta,.note{font-size:.8rem;color:var(--muted)}.msg{font-size:.9rem;color:var(--accent);min-height:1.3em;margin-top:8px}.msg.err{color:var(--danger)}
+body:not(.admin) .admin-only,body:not(.admin) .admin-cell{display:none !important}
+.empty{padding:20px;text-align:center;color:var(--muted)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9}
+.modal.open{display:flex}
+.modal-box{background:var(--surface);border-radius:12px;padding:20px;width:min(340px,90vw)}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:24px 16px 32px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><span id="league-name">리그 이적시장</span><small>Transfer Market</small></div>
+    <div class="actions">
+      <span class="tag" id="window-tag"></span>
+      <button id="btn-login">관리자 로그인</button>
+      <button id="btn-logout" class="admin-only">로그아웃</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="msg" class="msg"></div>
+
+  <div class="stats"></div>
+
+  <section class="admin-only card">
+    <h2>리그 설정</h2>
+    <div class="form">
+      <input id="l-name" placeholder="리그 이름" style="flex:1 1 200px">
+      <input id="l-note" placeholder="이적 시장 안내 문구" style="flex:2 1 260px">
+      <label><input type="checkbox" id="l-open"> 이적 시장 개방</label>
+      <input id="l-deals" type="number" min="0" placeholder="이적 완료 건수" style="width:140px">
+    </div>
+    <h2 id="p-title" style="margin-top:14px">선수 추가</h2>
+    <div class="form">
+      <input id="p-name" placeholder="이름">
+      <select id="p-pos"><option>GK</option><option>DF</option><option selected>MF</option><option>FW</option></select>
+      <input id="p-age" type="number" min="14" max="50" placeholder="나이" style="width:90px">
+      <select id="p-team"></select>
+      <input id="p-value" type="number" min="0" step="0.5" placeholder="가치(억)" style="width:110px">
+      <select id="p-status"><option value="avail">이적 가능</option><option value="loan">임대 가능</option><option value="lock">계약 중</option></select>
+      <button class="primary" id="p-save">선수 저장</button>
+      <button id="p-reset">새로 입력</button>
+    </div>
+    <div class="form" style="justify-content:flex-end">
+      <button class="primary" id="btn-save" style="padding:10px 20px">모든 변경 저장</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>선수 목록</h2>
+    <div class="filters">
+      <input type="search" id="q" placeholder="선수 이름 검색">
+      <select id="f-team"></select>
+      <select id="f-pos"><option value="">전체 포지션</option><option>GK</option><option>DF</option><option>MF</option><option>FW</option></select>
+      <select id="f-status"><option value="">전체 상태</option><option value="avail">이적 가능</option><option value="loan">임대 가능</option><option value="lock">계약 중</option></select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>선수</th><th>포지션</th><th class="num">나이</th><th>소속팀</th>
+          <th class="num" id="sort-btn" style="cursor:pointer">시장가치 ▾</th><th>상태</th><th class="admin-cell">관리</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>조건에 맞는 선수가 없습니다.</div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div>
+      <h2>구단별 이적 예산</h2>
+      <div class="card" id="budgets"></div>
+      <div class="form admin-only" style="margin-top:10px">
+        <input id="t-name" placeholder="새 구단 이름">
+        <input id="t-budget" type="number" min="0" step="0.5" placeholder="예산(억)" style="width:110px">
+        <button id="t-add">구단 추가</button>
+      </div>
+    </div>
+    <div>
+      <h2>최근 이적 소식</h2>
+      <div class="card" id="news"></div>
+      <div class="form admin-only" style="margin-top:10px">
+        <input id="n-date" placeholder="날짜 (12.15)" style="width:110px">
+        <input id="n-text" placeholder="소식 내용" style="flex:1 1 200px">
+        <button id="n-add">소식 추가</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>시가 단위는 억 원입니다.</footer>
+
+<div class="modal" id="login-modal">
+  <div class="modal-box">
+    <h2>관리자 로그인</h2>
+    <input id="pw" type="password" placeholder="비밀번호" style="width:100%">
+    <div class="actions" style="justify-content:flex-end;margin-top:10px">
+      <button id="login-cancel">취소</button>
+      <button class="primary" id="login-ok">로그인</button>
+    </div>
+    <div id="login-msg" class="msg err"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => n + "억";
+const uid = () => Math.random().toString(36).slice(2, 9);
+const STATUS = { avail: ["이적 가능", "b-avail"], loan: ["임대 가능", "b-loan"], lock: ["계약 중", "b-lock"] };
+
+let data = null;
+let token = sessionStorage.getItem("league-token") || "";
+let sortKey = "value";
+let editId = null;
+
+const isAdmin = () => !!token;
+const teamName = id => ((data.teams.find(t => t.id === id)) || { name: "-" }).name;
+function msg(t, err) { const el = $("msg"); el.textContent = t; el.className = "msg" + (err ? " err" : ""); }
+
+async function load() {
+  try {
+    const r = await fetch("/api/data", { cache: "no-store" });
+    data = await r.json();
+    data.players.forEach(p => { if (!p.id) p.id = uid(); });
+  } catch (e) {
+    msg("데이터를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.", true);
+    return;
+  }
+  renderAll();
+}
+
+function setAdmin(on) {
+  document.body.classList.toggle("admin", on);
+  $("btn-login").style.display = on ? "none" : "";
+}
+
+function renderAll() {
+  if (!data) return;
+  const L = data.league;
+  $("league-name").textContent = L.name;
+  const tag = $("window-tag");
+  tag.textContent = L.windowOpen ? L.windowNote : "이적 시장 마감";
+  tag.classList.toggle("closed", !L.windowOpen);
+
+  const teamOpts = data.teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  const keepF = $("f-team").value, keepP = $("p-team").value;
+  $("f-team").innerHTML = '<option value="">전체 구단</option>' + teamOpts;
+  $("p-team").innerHTML = teamOpts;
+  $("f-team").value = keepF; $("p-team").value = keepP;
+
+  $("l-name").value = L.name; $("l-note").value = L.windowNote;
+  $("l-open").checked = L.windowOpen; $("l-deals").value = data.dealsDone;
+
+  renderStats();
+  renderRows(); renderBudgets(); renderNews();
+}
+
+function renderStats() {
+  const box = document.querySelector(".stats");
+  if (!box) return;
+  const avail = data.players.filter(p => p.status !== "lock").length;
+  const value = data.players.reduce((s, p) => s + Number(p.value || 0), 0);
+  box.innerHTML = [
+    ["등록 선수", data.players.length + "명"],
+    ["이적 가능 선수", avail + "명"],
+    ["이적 완료 건수", data.dealsDone + "건"],
+    ["시장 총 가치", fmt(value)]
+  ].map(([l, v]) => `<div class="card"><div class="stat-label">${l}</div><div class="stat-value">${v}</div></div>`).join("");
+}
+
+function renderRows() {
+  const q = $("q").value.trim().toLowerCase(), team = $("f-team").value,
+        pos = $("f-pos").value, st = $("f-status").value, A = isAdmin();
+  const list = data.players
+    .filter(p => !q || p.name.toLowerCase().includes(q))
+    .filter(p => !team || p.team === team)
+    .filter(p => !pos || p.pos === pos)
+    .filter(p => !st || p.status === st)
+    .sort((a, b) => sortKey === "value" ? b.value - a.value : a.age - b.age);
+  $("rows").innerHTML = list.map(p => {
+    const [label, cls] = STATUS[p.status] || STATUS.lock;
+    const cell = A ? `<td class="admin-cell"><button data-edit="${esc(p.id)}">수정</button> <button class="danger" data-del="${esc(p.id)}">삭제</button></td>` : "";
+    return `<tr><td>${esc(p.name)}</td><td>${esc(p.pos)}</td><td class="num">${esc(p.age)}</td>
+      <td>${esc(teamName(p.team))}</td><td class="num">${fmt(p.value)}</td>
+      <td><span class="badge ${cls}">${label}</span></td>${cell}</tr>`;
+  }).join("");
+  $("empty").hidden = list.length > 0;
+}
+
+function renderBudgets() {
+  const A = isAdmin();
+  const max = Math.max(1, ...data.teams.map(t => Number(t.budget) || 0));
+  $("budgets").innerHTML = data.teams.map((t, i) => `
+    <div class="row"><div style="flex:1"><div>${esc(t.name)}</div>
+      <div class="bar"><span style="width:${Math.round((Number(t.budget) || 0) / max * 100)}%"></span></div></div>
+      ${A ? `<span><input type="number" min="0" step="0.5" value="${esc(t.budget)}" data-budget="${i}" style="width:90px"> 억
+      <button class="danger" data-tdel="${i}">삭제</button></span>` : `<strong>${fmt(t.budget)}</strong>`}
+    </div>`).join("") || '<div class="empty">구단 정보가 없습니다.</div>';
+}
+
+function renderNews() {
+  const A = isAdmin();
+  $("news").innerHTML = data.news.map((n, i) => `
+    <div class="row"><div><div class="meta">${esc(n.date)}</div><div>${esc(n.text)}</div></div>
+      ${A ? `<button class="danger" data-ndel="${i}">삭제</button>` : ""}</div>`).join("")
+    || '<div class="empty">소식이 없습니다.</div>';
+}
+
+function resetPlayerForm() {
+  editId = null;
+  $("p-title").textContent = "선수 추가";
+  $("p-name").value = ""; $("p-age").value = ""; $("p-value").value = "";
+  $("p-pos").value = "MF"; $("p-status").value = "avail";
+}
+
+/* 로그인 */
+$("btn-login").onclick = () => { $("login-modal").classList.add("open"); $("pw").focus(); };
+$("login-cancel").onclick = () => { $("login-modal").classList.remove("open"); $("login-msg").textContent = ""; };
+$("pw").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+$("login-ok").onclick = login;
+
+async function login() {
+  $("login-msg").textContent = "확인 중...";
+  let r, j = {};
+  try {
+    r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: $("pw").value }) });
+    j = await r.json().catch(() => ({}));
+  } catch (e) { $("login-msg").textContent = "연결에 실패했습니다."; return; }
+  if (!r.ok) { $("login-msg").textContent = j.error || "로그인에 실패했습니다."; return; }
+  token = j.token;
+  sessionStorage.setItem("league-token", token);
+  $("pw").value = ""; $("login-msg").textContent = "";
+  $("login-modal").classList.remove("open");
+  setAdmin(true); renderAll();
+  msg("관리자로 로그인했습니다. 수정 후 '모든 변경 저장'을 눌러 주세요.");
+}
+
+async function logout() {
+  token = ""; sessionStorage.removeItem("league-token");
+  setAdmin(false); resetPlayerForm();
+  await load();
+  msg("로그아웃했습니다. 저장하지 않은 변경 내용은 사라졌습니다.");
+}
+$("btn-logout").onclick = logout;
+
+/* 저장 */
+$("btn-save").onclick = async () => {
+  if (!isAdmin()) return;
+  try {
+    const r = await fetch("/api/data", { method: "PUT",
+      headers: { "content-type": "application/json", authorization: "Bearer " + token },
+      body: JSON.stringify(data) });
+    if (r.status === 401) { msg("로그인이 만료되었습니다. 다시 로그인해 주세요.", true); await logout(); return; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { msg(j.error || "저장에 실패했습니다.", true); return; }
+    msg("저장되었습니다. 모든 방문자에게 반영되었습니다.");
+    renderAll();
+  } catch (e) { msg("연결에 실패해 저장하지 못했습니다.", true); }
+};
+
+/* 리그 설정 (입력 즉시 반영, 저장 버튼으로 서버 반영) */
+$("l-name").oninput = e => { data.league.name = e.target.value.trim() || "리그 이적시장"; $("league-name").textContent = data.league.name; };
+$("l-note").oninput = e => { data.league.windowNote = e.target.value.trim(); renderAll(); };
+$("l-open").onchange = e => { data.league.windowOpen = e.target.checked; renderAll(); };
+$("l-deals").oninput = e => { data.dealsDone = Number(e.target.value) || 0; renderStats(); };
+
+/* 선수 */
+$("p-save").onclick = () => {
+  const name = $("p-name").value.trim();
+  if (!name) { msg("선수 이름을 입력해 주세요.", true); return; }
+  const rec = { name, pos: $("p-pos").value, age: Number($("p-age").value) || 0,
+    team: $("p-team").value, value: Number($("p-value").value) || 0, status: $("p-status").value };
+  if (editId) Object.assign(data.players.find(p => p.id === editId), rec);
+  else data.players.push({ id: uid(), ...rec });
+  resetPlayerForm(); renderAll(); msg("선수 정보를 반영했습니다. '모든 변경 저장'을 눌러 주세요.");
+};
+$("p-reset").onclick = resetPlayerForm;
+
+$("rows").onclick = e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if (ed) {
+    const p = data.players.find(x => x.id === ed);
+    editId = ed; $("p-title").textContent = "선수 수정";
+    $("p-name").value = p.name; $("p-pos").value = p.pos; $("p-age").value = p.age;
+    $("p-team").value = p.team; $("p-value").value = p.value; $("p-status").value = p.status;
+    $("p-name").focus();
+  }
+  if (del && confirm("이 선수를 삭제할까요?")) {
+    data.players = data.players.filter(p => p.id !== del); resetPlayerForm(); renderAll();
+  }
+};
+
+/* 구단 */
+$("t-add").onclick = () => {
+  const name = $("t-name").value.trim();
+  if (!name) { msg("구단 이름을 입력해 주세요.", true); return; }
+  data.teams.push({ id: "t" + uid(), name, budget: Number($("t-budget").value) || 0 });
+  $("t-name").value = ""; $("t-budget").value = ""; renderAll();
+};
+$("budgets").onchange = e => {
+  const i = e.target.dataset.budget;
+  if (i !== undefined) { data.teams[i].budget = Number(e.target.value) || 0; renderBudgets(); }
+};
+$("budgets").onclick = e => {
+  const i = e.target.dataset.tdel;
+  if (i !== undefined && confirm("이 구단을 삭제할까요?")) { data.teams.splice(Number(i), 1); renderAll(); }
+};
+
+/* 소식 */
+$("n-add").onclick = () => {
+  const text = $("n-text").value.trim();
+  if (!text) { msg("소식 내용을 입력해 주세요.", true); return; }
+  data.news.unshift({ id: uid(), date: $("n-date").value.trim() || "-", text });
+  $("n-date").value = ""; $("n-text").value = ""; renderNews();
+};
+$("news").onclick = e => {
+  const i = e.target.dataset.ndel;
+  if (i !== undefined) { data.news.splice(Number(i), 1); renderNews(); }
+};
+
+/* 필터/정렬 */
+["q", "f-team", "f-pos", "f-status"].forEach(id => $(id).addEventListener("input", renderRows));
+$("sort-btn").onclick = () => {
+  sortKey = sortKey === "value" ? "age" : "value";
+  $("sort-btn").textContent = sortKey === "value" ? "시장가치 ▾" : "나이 ▾";
+  renderRows();
+};
+
+setAdmin(isAdmin());
+load();
+</script>
+</body>
+</html>
